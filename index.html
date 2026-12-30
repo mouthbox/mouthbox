@@ -27,6 +27,11 @@
     margin-bottom: 20px;
   }
 
+  .section-title {
+    font-size: 12px; letter-spacing: 2px; color: #7a8296;
+    margin-bottom: 16px; text-transform: uppercase;
+  }
+
   /* Recorder */
   .timer {
     text-align: center;
@@ -67,11 +72,47 @@
   .ctrl-btn:active { background: #2f394c; }
   .ctrl-btn:disabled { opacity: 0.35; pointer-events: none; }
 
-  /* Beautify knobs */
-  .section-title {
-    font-size: 12px; letter-spacing: 2px; color: #7a8296;
-    margin-bottom: 16px; text-transform: uppercase;
+  /* PADS */
+  .pad-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
   }
+  .pad {
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    border: 2px solid transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: #0b0b0b;
+    transition: transform 0.08s ease, box-shadow 0.15s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .pad:active { transform: scale(0.93); }
+  .pad.playing {
+    box-shadow: 0 0 0 3px #ffffff, 0 0 20px currentColor;
+  }
+  .pad.empty {
+    background: #1b2230;
+    color: #4a5568;
+    border: 2px dashed #2c3548;
+    font-size: 22px;
+  }
+  .pad.recording {
+    box-shadow: 0 0 0 3px #ff3b3b, 0 0 20px #ff3b3b;
+  }
+  .pad .pad-num { font-size: 10px; opacity: 0.7; }
+  .pad .pad-state { font-size: 9px; opacity: 0.85; font-weight: 600; }
+
+  /* Beautify knobs */
   .knob-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -151,6 +192,12 @@
     <span>VOICE RECORDER & BEAUTIFIER</span>
   </header>
 
+  <!-- PADS (new!) -->
+  <div class="card">
+    <div class="section-title">🎹 Beat Pads — tap to play, long-press to record</div>
+    <div class="pad-grid" id="padGrid"></div>
+  </div>
+
   <!-- RECORDER -->
   <div class="card">
     <div class="timer" id="timer">00:00</div>
@@ -169,9 +216,7 @@
   <!-- BEAUTIFY -->
   <div class="card">
     <div class="section-title">✨ Voice Beautification</div>
-    <div class="knob-grid" id="knobGrid">
-      <!-- Knobs injected by JS -->
-    </div>
+    <div class="knob-grid" id="knobGrid"></div>
   </div>
 
   <!-- RECORDINGS -->
@@ -183,6 +228,128 @@
   </div>
 
 <script>
+  // ---------- PAD COLORS (from Donner Starry Pad) ----------
+  const PAD_COLORS = [
+    '#ff4d6d', '#ff8c42', '#ffd166', '#7bd389',
+    '#4dd2ff', '#7c5cff', '#c77dff', '#ff6fb5',
+    '#ff4d6d', '#ff8c42', '#ffd166', '#7bd389',
+    '#4dd2ff', '#7c5cff', '#c77dff', '#ff6fb5'
+  ];
+
+  // ---------- PAD STORAGE ----------
+  let pads = JSON.parse(localStorage.getItem('mouthbox_pads') || '[]');
+  while (pads.length < 16) pads.push(null);
+
+  // ---------- RENDER PADS ----------
+  const padGrid = document.getElementById('padGrid');
+  function renderPads() {
+    padGrid.innerHTML = '';
+    pads.forEach((pad, i) => {
+      const el = document.createElement('div');
+      el.className = 'pad' + (pad ? '' : ' empty');
+      el.style.background = pad ? PAD_COLORS[i] : '';
+      el.style.color = pad ? PAD_COLORS[i] : '';
+      el.innerHTML = pad
+        ? `<span class="pad-num">PAD ${i + 1}</span><span class="pad-state">♪</span>`
+        : `<span>+</span><span class="pad-num">PAD ${i + 1}</span>`;
+
+      let longPressTimer = null;
+      let didLongPress = false;
+
+      el.addEventListener('pointerdown', () => {
+        didLongPress = false;
+        longPressTimer = setTimeout(() => {
+          didLongPress = true;
+          recordToPad(i);
+        }, 600);
+      });
+      el.addEventListener('pointerup', () => {
+        clearTimeout(longPressTimer);
+        if (!didLongPress) {
+          if (pads[i]) {
+            playFromPad(i);
+          } else {
+            recordToPad(i);
+          }
+        }
+      });
+      el.addEventListener('pointercancel', () => clearTimeout(longPressTimer));
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      padGrid.appendChild(el);
+    });
+  }
+
+  // ---------- PAD RECORDING ----------
+  let padRecorder = null;
+  let padChunks = [];
+  let recordingPadIndex = null;
+
+  async function recordToPad(i) {
+    if (recordingPadIndex !== null) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      padRecorder = new MediaRecorder(stream);
+      padChunks = [];
+      recordingPadIndex = i;
+
+      const padEl = padGrid.children[i];
+      padEl.classList.add('recording');
+      const stateEl = padEl.querySelector('.pad-state');
+      if (stateEl) stateEl.textContent = 'REC';
+
+      padRecorder.ondataavailable = e => { if (e.data.size > 0) padChunks.push(e.data); };
+      padRecorder.onstop = () => {
+        const blob = new Blob(padChunks, { type: 'audio/webm' });
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          pads[i] = reader.result;
+          localStorage.setItem('mouthbox_pads', JSON.stringify(pads));
+          recordingPadIndex = null;
+          renderPads();
+        };
+        reader.readAsDataURL(blob);
+        stream.getTracks().forEach(t => t.stop());
+      };
+      padRecorder.start();
+
+      setTimeout(() => {
+        if (padRecorder && recordingPadIndex === i) {
+          padRecorder.stop();
+        }
+      }, 3000);
+
+    } catch (err) {
+      alert('Microphone permission needed.');
+      recordingPadIndex = null;
+    }
+  }
+
+  // ---------- PAD PLAYBACK ----------
+  let audioCtx = null;
+  function getCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  async function playFromPad(i) {
+    const data = pads[i];
+    if (!data) return;
+    const ctx = getCtx();
+    const res = await fetch(data);
+    const buf = await res.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(buf);
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(ctx.destination);
+    src.start();
+
+    const padEl = padGrid.children[i];
+    padEl.classList.add('playing');
+    src.onended = () => padEl.classList.remove('playing');
+  }
+
   // ---------- KNOB DEFINITIONS ----------
   const KNOBS = [
     { id: 'noise',     label: 'Noise Reduction',  value: 50 },
@@ -212,7 +379,6 @@
     const slider = item.querySelector('input');
     const knob = item.querySelector('.knob');
     const val = item.querySelector('.knob-val');
-
     slider.addEventListener('input', () => {
       const v = Number(slider.value);
       knobValues[k.id] = v;
@@ -225,7 +391,6 @@
   let mediaRecorder = null;
   let audioChunks = [];
   let isRecording = false;
-  let currentBlob = null;
   let currentUrl = null;
   let timerInterval = null;
   let seconds = 0;
@@ -260,7 +425,6 @@
       mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
       mediaRecorder.onstop = () => {
         const blob = new Blob(audioChunks, { type: 'audio/webm' });
-        currentBlob = blob;
         currentUrl = URL.createObjectURL(blob);
         playBtn.disabled = false;
         saveRecording(blob, seconds);
@@ -340,40 +504,24 @@
     renderList();
   }
 
-  // ---------- PLAYBACK + BEAUTIFY ENGINE ----------
-  let audioCtx = null;
-
-  function getCtx() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-
   async function playRecording(rec, beautify) {
     stopAllPlayback();
     const ctx = getCtx();
-
-    // Decode base64 to ArrayBuffer
     const res = await fetch(rec.data);
     const buf = await res.arrayBuffer();
     const audioBuffer = await ctx.decodeAudioData(buf);
-
     const src = ctx.createBufferSource();
     src.buffer = audioBuffer;
-
     let lastNode = src;
 
     if (beautify) {
       const n = knobValues;
-
-      // 1) Noise Reduction: high-pass filter to cut rumble/hiss low end
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 40 + (n.noise / 100) * 260; // 40–300 Hz
+      hp.frequency.value = 40 + (n.noise / 100) * 260;
       hp.Q.value = 0.7;
       lastNode.connect(hp); lastNode = hp;
 
-      // 2) Room Reduction: notch out low-mid boom + slight comb feel
       const rm = ctx.createBiquadFilter();
       rm.type = 'peaking';
       rm.frequency.value = 250;
@@ -381,7 +529,6 @@
       rm.gain.value = -(n.room / 100) * 8;
       lastNode.connect(rm); lastNode = rm;
 
-      // 3) Vocal Clean-Up: presence boost around 3kHz + low cut
       const cl = ctx.createBiquadFilter();
       cl.type = 'peaking';
       cl.frequency.value = 3200;
@@ -389,14 +536,12 @@
       cl.gain.value = (n.cleanup / 100) * 6;
       lastNode.connect(cl); lastNode = cl;
 
-      // 4) Spectral Balance: high shelf (warm → bright)
       const sb = ctx.createBiquadFilter();
       sb.type = 'highshelf';
       sb.frequency.value = 6000;
       sb.gain.value = -6 + (n.spectral / 100) * 12;
       lastNode.connect(sb); lastNode = sb;
 
-      // 5) Dynamics: compressor
       const comp = ctx.createDynamicsCompressor();
       const d = n.dynamics / 100;
       comp.threshold.value = -10 - d * 30;
@@ -405,26 +550,15 @@
       comp.release.value = 0.2;
       lastNode.connect(comp); lastNode = comp;
 
-      // 6) Gain
       const g = ctx.createGain();
       g.gain.value = 0.3 + (n.gain / 100) * 1.4;
       lastNode.connect(g); lastNode = g;
     }
 
     lastNode.connect(ctx.destination);
-
-    // Store to stop later
     window.__activeSrc = src;
-    window.__activeCtx = ctx;
     src.start();
-    playBtn.disabled = true;
-    stopBtn.disabled = false;
-    src.onended = () => {
-      if (window.__activeSrc === src) {
-        playBtn.disabled = false;
-        stopBtn.disabled = true;
-      }
-    };
+    src.onended = () => { playBtn.disabled = false; stopBtn.disabled = true; };
   }
 
   function stopAllPlayback() {
@@ -433,9 +567,7 @@
     if (audioPlayer) { audioPlayer.pause(); audioPlayer = null; }
   }
 
-  // ---------- BUTTON EVENTS ----------
   recordBtn.onclick = () => { isRecording ? stopRecording() : startRecording(); };
-
   playBtn.onclick = () => {
     if (currentUrl) {
       if (audioPlayer) audioPlayer.pause();
@@ -443,9 +575,9 @@
       audioPlayer.play();
     }
   };
-
   stopBtn.onclick = () => { stopAllPlayback(); };
 
+  renderPads();
   renderList();
 </script>
 </body>
