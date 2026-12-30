@@ -11,27 +11,38 @@
     color: #f0f0f0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 20px;
+    padding: 20px 16px 60px;
     user-select: none;
   }
-  header { text-align: center; margin-bottom: 20px; }
+  header { text-align: center; margin-bottom: 18px; }
   header h1 { font-size: 22px; letter-spacing: 3px; color: #fff; }
   header span { font-size: 11px; letter-spacing: 2px; color: #888; }
-  .recorder-card {
-    background: #161a22; border-radius: 24px; padding: 26px 20px;
-    display: flex; flex-direction: column; align-items: center;
-    border: 1px solid #222836; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+
+  .card {
+    background: #161a22;
+    border: 1px solid #222836;
+    border-radius: 24px;
+    padding: 22px 18px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    margin-bottom: 20px;
   }
+
+  /* Recorder */
   .timer {
+    text-align: center;
     font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums;
-    color: #fff; margin-bottom: 8px; text-shadow: 0 0 20px rgba(255,60,60,0.35);
+    color: #fff; margin-bottom: 6px;
+    text-shadow: 0 0 20px rgba(255,60,60,0.35);
   }
-  .status { font-size: 12px; letter-spacing: 2px; color: #777; margin-bottom: 24px; text-transform: uppercase; }
+  .status {
+    text-align: center;
+    font-size: 12px; letter-spacing: 2px; color: #777;
+    margin-bottom: 20px; text-transform: uppercase;
+  }
   .status.recording { color: #ff3b3b; }
+  .record-wrap { display: flex; justify-content: center; }
   .record-btn {
-    width: 110px; height: 110px; border-radius: 50%; border: none;
+    width: 104px; height: 104px; border-radius: 50%; border: none;
     background: radial-gradient(circle at 35% 30%, #ff5a5a, #c81d1d);
     box-shadow: 0 0 0 8px rgba(255,60,60,0.12), 0 8px 24px rgba(255,0,0,0.35);
     display: flex; align-items: center; justify-content: center;
@@ -43,68 +54,178 @@
     box-shadow: 0 0 0 8px rgba(43,214,123,0.15), 0 8px 24px rgba(0,200,100,0.35);
   }
   .record-btn .dot {
-    width: 38px; height: 38px; border-radius: 50%; background: #fff;
+    width: 36px; height: 36px; border-radius: 50%; background: #fff;
     transition: all 0.15s ease;
   }
-  .record-btn.recording .dot { width: 34px; height: 34px; border-radius: 8px; }
-  .controls { display: flex; gap: 14px; margin-top: 26px; width: 100%; justify-content: center; }
+  .record-btn.recording .dot { width: 32px; height: 32px; border-radius: 8px; }
+  .controls { display: flex; gap: 12px; margin-top: 22px; justify-content: center; }
   .ctrl-btn {
     background: #232a38; border: 1px solid #313a4d; color: #dfe6f2;
-    border-radius: 14px; padding: 12px 18px; font-size: 14px; font-weight: 600;
-    letter-spacing: 0.5px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    border-radius: 14px; padding: 11px 16px; font-size: 13px; font-weight: 600;
+    cursor: pointer;
   }
   .ctrl-btn:active { background: #2f394c; }
   .ctrl-btn:disabled { opacity: 0.35; pointer-events: none; }
-  .list-section { margin-top: 26px; flex: 1; }
-  .list-section h2 { font-size: 12px; letter-spacing: 2px; color: #7a8296; margin-bottom: 12px; text-transform: uppercase; }
+
+  /* Beautify knobs */
+  .section-title {
+    font-size: 12px; letter-spacing: 2px; color: #7a8296;
+    margin-bottom: 16px; text-transform: uppercase;
+  }
+  .knob-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px 10px;
+  }
+  .knob-item {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 8px;
+  }
+  .knob {
+    --p: 50;
+    width: 74px; height: 74px; border-radius: 50%;
+    background: conic-gradient(
+      from 210deg,
+      #4dd2ff 0deg,
+      #7c5cff calc(300deg * var(--p) / 100),
+      #232a38 calc(300deg * var(--p) / 100),
+      #232a38 300deg,
+      transparent 300deg
+    );
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .knob::before {
+    content: "";
+    position: absolute; inset: 7px; border-radius: 50%;
+    background: #10141c;
+    border: 1px solid #2a3345;
+  }
+  .knob::after {
+    content: "";
+    position: absolute; width: 4px; height: 18px; border-radius: 4px;
+    background: #4dd2ff;
+    top: 7px; left: 50%; transform-origin: 50% 30px;
+    transform: translateX(-50%) rotate(calc(-150deg + 300deg * var(--p) / 100));
+    box-shadow: 0 0 8px rgba(77,210,255,0.6);
+  }
+  .knob-val {
+    position: relative; z-index: 2;
+    font-size: 13px; font-weight: 700; color: #eaf4ff;
+  }
+  .knob-label {
+    font-size: 10px; letter-spacing: 0.8px; color: #8b93a7;
+    text-align: center; text-transform: uppercase; line-height: 1.3;
+  }
+  .knob-slider {
+    width: 100%; max-width: 84px; accent-color: #4dd2ff;
+    height: 20px;
+  }
+
+  /* Recordings list */
   .recording-item {
     background: #161a22; border: 1px solid #222836; border-radius: 16px;
-    padding: 14px 16px; margin-bottom: 10px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 14px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .recording-info { display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
-  .recording-name { font-size: 14px; font-weight: 600; color: #eef2f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .recording-name { font-size: 14px; font-weight: 600; color: #eef2f9; }
   .recording-meta { font-size: 11px; color: #7a8296; }
-  .item-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .item-actions { display: flex; gap: 6px; flex-shrink: 0; }
   .mini-btn {
     background: #232a38; border: 1px solid #313a4d; color: #dfe6f2;
-    border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+    border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer;
   }
+  .mini-btn:active { background: #2f394c; }
   .mini-btn.play { color: #4dd2ff; }
+  .mini-btn.beautify { color: #7c5cff; }
   .mini-btn.delete { color: #ff6b6b; }
-  .empty { text-align: center; color: #555d6e; font-size: 13px; padding: 24px 0; }
+  .empty { text-align: center; color: #555d6e; font-size: 13px; padding: 20px 0; }
 </style>
 </head>
 <body>
 
   <header>
     <h1>MOUTHBOX</h1>
-    <span>VOICE RECORDER</span>
+    <span>VOICE RECORDER & BEAUTIFIER</span>
   </header>
 
-  <div class="recorder-card">
+  <!-- RECORDER -->
+  <div class="card">
     <div class="timer" id="timer">00:00</div>
     <div class="status" id="status">Ready</div>
-    <button class="record-btn" id="recordBtn" aria-label="Record">
-      <div class="dot"></div>
-    </button>
+    <div class="record-wrap">
+      <button class="record-btn" id="recordBtn" aria-label="Record">
+        <div class="dot"></div>
+      </button>
+    </div>
     <div class="controls">
       <button class="ctrl-btn" id="playBtn" disabled>▶ Play</button>
       <button class="ctrl-btn" id="stopBtn" disabled>■ Stop</button>
     </div>
   </div>
 
-  <div class="list-section">
-    <h2>My Recordings</h2>
+  <!-- BEAUTIFY -->
+  <div class="card">
+    <div class="section-title">✨ Voice Beautification</div>
+    <div class="knob-grid" id="knobGrid">
+      <!-- Knobs injected by JS -->
+    </div>
+  </div>
+
+  <!-- RECORDINGS -->
+  <div class="card">
+    <div class="section-title">My Recordings</div>
     <div id="recordingsList">
       <div class="empty">No recordings yet. Tap the red button and make a sound 🎙️</div>
     </div>
   </div>
 
 <script>
+  // ---------- KNOB DEFINITIONS ----------
+  const KNOBS = [
+    { id: 'noise',     label: 'Noise Reduction',  value: 50 },
+    { id: 'room',      label: 'Room Reduction',   value: 40 },
+    { id: 'cleanup',   label: 'Vocal Clean-Up',   value: 60 },
+    { id: 'spectral',  label: 'Spectral Balance', value: 50 },
+    { id: 'dynamics',  label: 'Dynamics',         value: 50 },
+    { id: 'gain',      label: 'Gain',             value: 60 }
+  ];
+
+  const knobValues = {};
+  KNOBS.forEach(k => knobValues[k.id] = k.value);
+
+  const knobGrid = document.getElementById('knobGrid');
+  KNOBS.forEach(k => {
+    const item = document.createElement('div');
+    item.className = 'knob-item';
+    item.innerHTML = `
+      <div class="knob" id="knob-${k.id}" style="--p:${k.value}">
+        <span class="knob-val" id="val-${k.id}">${k.value}</span>
+      </div>
+      <input class="knob-slider" type="range" min="0" max="100" value="${k.value}" id="slider-${k.id}">
+      <div class="knob-label">${k.label}</div>
+    `;
+    knobGrid.appendChild(item);
+
+    const slider = item.querySelector('input');
+    const knob = item.querySelector('.knob');
+    const val = item.querySelector('.knob-val');
+
+    slider.addEventListener('input', () => {
+      const v = Number(slider.value);
+      knobValues[k.id] = v;
+      knob.style.setProperty('--p', v);
+      val.textContent = v;
+    });
+  });
+
+  // ---------- RECORDER ----------
   let mediaRecorder = null;
   let audioChunks = [];
   let isRecording = false;
+  let currentBlob = null;
   let currentUrl = null;
   let timerInterval = null;
   let seconds = 0;
@@ -124,15 +245,11 @@
     const sec = String(s % 60).padStart(2, '0');
     return m + ':' + sec;
   }
-
   function updateTimer() { timerEl.textContent = formatTime(seconds); }
-
   function startTimer() {
-    seconds = 0;
-    updateTimer();
+    seconds = 0; updateTimer();
     timerInterval = setInterval(() => { seconds++; updateTimer(); }, 1000);
   }
-
   function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
 
   async function startRecording() {
@@ -140,19 +257,15 @@
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaRecorder = new MediaRecorder(stream);
       audioChunks = [];
-
-      mediaRecorder.ondataavailable = (e) => {
-        if (e.data.size > 0) audioChunks.push(e.data);
-      };
-
+      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
       mediaRecorder.onstop = () => {
         const blob = new Blob(audioChunks, { type: 'audio/webm' });
+        currentBlob = blob;
         currentUrl = URL.createObjectURL(blob);
         playBtn.disabled = false;
         saveRecording(blob, seconds);
         stream.getTracks().forEach(t => t.stop());
       };
-
       mediaRecorder.start();
       isRecording = true;
       recordBtn.classList.add('recording');
@@ -163,7 +276,6 @@
       startTimer();
     } catch (err) {
       alert('Microphone permission needed. Please allow mic access.');
-      console.error(err);
     }
   }
 
@@ -201,7 +313,7 @@
       return;
     }
     listEl.innerHTML = '';
-    recordings.forEach((rec) => {
+    recordings.forEach(rec => {
       const item = document.createElement('div');
       item.className = 'recording-item';
       item.innerHTML = `
@@ -211,19 +323,15 @@
         </div>
         <div class="item-actions">
           <button class="mini-btn play">▶</button>
+          <button class="mini-btn beautify">✨</button>
           <button class="mini-btn delete">✕</button>
         </div>
       `;
-      item.querySelector('.play').onclick = () => playRecording(rec);
+      item.querySelector('.play').onclick = () => playRecording(rec, false);
+      item.querySelector('.beautify').onclick = () => playRecording(rec, true);
       item.querySelector('.delete').onclick = () => deleteRecording(rec.id);
       listEl.appendChild(item);
     });
-  }
-
-  function playRecording(rec) {
-    if (audioPlayer) { audioPlayer.pause(); audioPlayer = null; }
-    audioPlayer = new Audio(rec.data);
-    audioPlayer.play();
   }
 
   function deleteRecording(id) {
@@ -232,6 +340,100 @@
     renderList();
   }
 
+  // ---------- PLAYBACK + BEAUTIFY ENGINE ----------
+  let audioCtx = null;
+
+  function getCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  async function playRecording(rec, beautify) {
+    stopAllPlayback();
+    const ctx = getCtx();
+
+    // Decode base64 to ArrayBuffer
+    const res = await fetch(rec.data);
+    const buf = await res.arrayBuffer();
+    const audioBuffer = await ctx.decodeAudioData(buf);
+
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuffer;
+
+    let lastNode = src;
+
+    if (beautify) {
+      const n = knobValues;
+
+      // 1) Noise Reduction: high-pass filter to cut rumble/hiss low end
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 40 + (n.noise / 100) * 260; // 40–300 Hz
+      hp.Q.value = 0.7;
+      lastNode.connect(hp); lastNode = hp;
+
+      // 2) Room Reduction: notch out low-mid boom + slight comb feel
+      const rm = ctx.createBiquadFilter();
+      rm.type = 'peaking';
+      rm.frequency.value = 250;
+      rm.Q.value = 1.2;
+      rm.gain.value = -(n.room / 100) * 8;
+      lastNode.connect(rm); lastNode = rm;
+
+      // 3) Vocal Clean-Up: presence boost around 3kHz + low cut
+      const cl = ctx.createBiquadFilter();
+      cl.type = 'peaking';
+      cl.frequency.value = 3200;
+      cl.Q.value = 1.0;
+      cl.gain.value = (n.cleanup / 100) * 6;
+      lastNode.connect(cl); lastNode = cl;
+
+      // 4) Spectral Balance: high shelf (warm → bright)
+      const sb = ctx.createBiquadFilter();
+      sb.type = 'highshelf';
+      sb.frequency.value = 6000;
+      sb.gain.value = -6 + (n.spectral / 100) * 12;
+      lastNode.connect(sb); lastNode = sb;
+
+      // 5) Dynamics: compressor
+      const comp = ctx.createDynamicsCompressor();
+      const d = n.dynamics / 100;
+      comp.threshold.value = -10 - d * 30;
+      comp.ratio.value = 1 + d * 9;
+      comp.attack.value = 0.01;
+      comp.release.value = 0.2;
+      lastNode.connect(comp); lastNode = comp;
+
+      // 6) Gain
+      const g = ctx.createGain();
+      g.gain.value = 0.3 + (n.gain / 100) * 1.4;
+      lastNode.connect(g); lastNode = g;
+    }
+
+    lastNode.connect(ctx.destination);
+
+    // Store to stop later
+    window.__activeSrc = src;
+    window.__activeCtx = ctx;
+    src.start();
+    playBtn.disabled = true;
+    stopBtn.disabled = false;
+    src.onended = () => {
+      if (window.__activeSrc === src) {
+        playBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    };
+  }
+
+  function stopAllPlayback() {
+    try { if (window.__activeSrc) window.__activeSrc.stop(); } catch(e) {}
+    window.__activeSrc = null;
+    if (audioPlayer) { audioPlayer.pause(); audioPlayer = null; }
+  }
+
+  // ---------- BUTTON EVENTS ----------
   recordBtn.onclick = () => { isRecording ? stopRecording() : startRecording(); };
 
   playBtn.onclick = () => {
@@ -242,9 +444,7 @@
     }
   };
 
-  stopBtn.onclick = () => {
-    if (audioPlayer) { audioPlayer.pause(); audioPlayer.currentTime = 0; }
-  };
+  stopBtn.onclick = () => { stopAllPlayback(); };
 
   renderList();
 </script>
