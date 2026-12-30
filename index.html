@@ -108,6 +108,8 @@
   }
   .pad.recording {
     box-shadow: 0 0 0 3px #ff3b3b, 0 0 20px #ff3b3b;
+    background: #3a1220 !important;
+    color: #ff8a9a !important;
   }
   .pad .pad-num { font-size: 10px; opacity: 0.7; }
   .pad .pad-state { font-size: 9px; opacity: 0.85; font-weight: 600; }
@@ -192,7 +194,7 @@
     <span>VOICE RECORDER & BEAUTIFIER</span>
   </header>
 
-  <!-- PADS (new!) -->
+  <!-- PADS -->
   <div class="card">
     <div class="section-title">🎹 Beat Pads — tap to play, long-press to record</div>
     <div class="pad-grid" id="padGrid"></div>
@@ -228,7 +230,7 @@
   </div>
 
 <script>
-  // ---------- PAD COLORS (from Donner Starry Pad) ----------
+  // ---------- PAD COLORS ----------
   const PAD_COLORS = [
     '#ff4d6d', '#ff8c42', '#ffd166', '#7bd389',
     '#4dd2ff', '#7c5cff', '#c77dff', '#ff6fb5',
@@ -240,8 +242,19 @@
   let pads = JSON.parse(localStorage.getItem('mouthbox_pads') || '[]');
   while (pads.length < 16) pads.push(null);
 
-  // ---------- RENDER PADS ----------
   const padGrid = document.getElementById('padGrid');
+
+  // ---------- WAKE UP AUDIO ----------
+  // Create a silent audio element to unlock audio on first tap
+  const silentWav = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  function unlockAudio() {
+    const a = new Audio(silentWav);
+    a.play().catch(()=>{});
+  }
+  document.body.addEventListener('touchstart', unlockAudio, { once: true });
+  document.body.addEventListener('click', unlockAudio, { once: true });
+
+  // ---------- RENDER PADS ----------
   function renderPads() {
     padGrid.innerHTML = '';
     pads.forEach((pad, i) => {
@@ -250,31 +263,14 @@
       el.style.background = pad ? PAD_COLORS[i] : '';
       el.style.color = pad ? PAD_COLORS[i] : '';
       el.innerHTML = pad
-        ? `<span class="pad-num">PAD ${i + 1}</span><span class="pad-state">♪</span>`
+        ? `<span class="pad-num">PAD ${i + 1}</span><span class="pad-state">♪ TAP</span>`
         : `<span>+</span><span class="pad-num">PAD ${i + 1}</span>`;
 
-      let longPressTimer = null;
-      let didLongPress = false;
-
-      el.addEventListener('pointerdown', () => {
-        didLongPress = false;
-        longPressTimer = setTimeout(() => {
-          didLongPress = true;
-          recordToPad(i);
-        }, 600);
+      el.addEventListener('click', () => {
+        if (recordingPadIndex !== null) return;
+        if (pads[i]) playFromPad(i);
+        else recordToPad(i);
       });
-      el.addEventListener('pointerup', () => {
-        clearTimeout(longPressTimer);
-        if (!didLongPress) {
-          if (pads[i]) {
-            playFromPad(i);
-          } else {
-            recordToPad(i);
-          }
-        }
-      });
-      el.addEventListener('pointercancel', () => clearTimeout(longPressTimer));
-      el.addEventListener('contextmenu', (e) => e.preventDefault());
 
       padGrid.appendChild(el);
     });
@@ -295,8 +291,7 @@
 
       const padEl = padGrid.children[i];
       padEl.classList.add('recording');
-      const stateEl = padEl.querySelector('.pad-state');
-      if (stateEl) stateEl.textContent = 'REC';
+      padEl.innerHTML = `<span class="pad-state" style="font-size:13px">● REC</span><span class="pad-num">PAD ${i + 1}</span>`;
 
       padRecorder.ondataavailable = e => { if (e.data.size > 0) padChunks.push(e.data); };
       padRecorder.onstop = () => {
@@ -314,10 +309,8 @@
       padRecorder.start();
 
       setTimeout(() => {
-        if (padRecorder && recordingPadIndex === i) {
-          padRecorder.stop();
-        }
-      }, 3000);
+        if (padRecorder && recordingPadIndex === i) padRecorder.stop();
+      }, 1500);
 
     } catch (err) {
       alert('Microphone permission needed.');
@@ -325,32 +318,26 @@
     }
   }
 
-  // ---------- PAD PLAYBACK ----------
-  let audioCtx = null;
-  function getCtx() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-
-  async function playFromPad(i) {
+  // ---------- PAD PLAYBACK (using HTML Audio - more reliable) ----------
+  let padPlayer = null;
+  function playFromPad(i) {
     const data = pads[i];
     if (!data) return;
-    const ctx = getCtx();
-    const res = await fetch(data);
-    const buf = await res.arrayBuffer();
-    const audioBuffer = await ctx.decodeAudioData(buf);
-    const src = ctx.createBufferSource();
-    src.buffer = audioBuffer;
-    src.connect(ctx.destination);
-    src.start();
+    if (padPlayer) { padPlayer.pause(); padPlayer = null; }
+
+    padPlayer = new Audio(data);
+    padPlayer.volume = 1.0;
+    padPlayer.play().catch(err => {
+      console.error('Play error:', err);
+      alert('Could not play. Tap again.');
+    });
 
     const padEl = padGrid.children[i];
     padEl.classList.add('playing');
-    src.onended = () => padEl.classList.remove('playing');
+    padPlayer.onended = () => padEl.classList.remove('playing');
   }
 
-  // ---------- KNOB DEFINITIONS ----------
+  // ---------- KNOBS ----------
   const KNOBS = [
     { id: 'noise',     label: 'Noise Reduction',  value: 50 },
     { id: 'room',      label: 'Room Reduction',   value: 40 },
@@ -394,7 +381,6 @@
   let currentUrl = null;
   let timerInterval = null;
   let seconds = 0;
-  let audioPlayer = null;
 
   const recordBtn = document.getElementById('recordBtn');
   const timerEl = document.getElementById('timer');
@@ -439,7 +425,7 @@
       stopBtn.disabled = false;
       startTimer();
     } catch (err) {
-      alert('Microphone permission needed. Please allow mic access.');
+      alert('Microphone permission needed.');
     }
   }
 
@@ -504,8 +490,20 @@
     renderList();
   }
 
+  let audioCtx = null;
+  function getCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
   async function playRecording(rec, beautify) {
     stopAllPlayback();
+    if (!beautify) {
+      const a = new Audio(rec.data);
+      a.play();
+      return;
+    }
     const ctx = getCtx();
     const res = await fetch(rec.data);
     const buf = await res.arrayBuffer();
@@ -514,65 +512,61 @@
     src.buffer = audioBuffer;
     let lastNode = src;
 
-    if (beautify) {
-      const n = knobValues;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 40 + (n.noise / 100) * 260;
-      hp.Q.value = 0.7;
-      lastNode.connect(hp); lastNode = hp;
+    const n = knobValues;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 40 + (n.noise / 100) * 260;
+    hp.Q.value = 0.7;
+    lastNode.connect(hp); lastNode = hp;
 
-      const rm = ctx.createBiquadFilter();
-      rm.type = 'peaking';
-      rm.frequency.value = 250;
-      rm.Q.value = 1.2;
-      rm.gain.value = -(n.room / 100) * 8;
-      lastNode.connect(rm); lastNode = rm;
+    const rm = ctx.createBiquadFilter();
+    rm.type = 'peaking';
+    rm.frequency.value = 250;
+    rm.Q.value = 1.2;
+    rm.gain.value = -(n.room / 100) * 8;
+    lastNode.connect(rm); lastNode = rm;
 
-      const cl = ctx.createBiquadFilter();
-      cl.type = 'peaking';
-      cl.frequency.value = 3200;
-      cl.Q.value = 1.0;
-      cl.gain.value = (n.cleanup / 100) * 6;
-      lastNode.connect(cl); lastNode = cl;
+    const cl = ctx.createBiquadFilter();
+    cl.type = 'peaking';
+    cl.frequency.value = 3200;
+    cl.Q.value = 1.0;
+    cl.gain.value = (n.cleanup / 100) * 6;
+    lastNode.connect(cl); lastNode = cl;
 
-      const sb = ctx.createBiquadFilter();
-      sb.type = 'highshelf';
-      sb.frequency.value = 6000;
-      sb.gain.value = -6 + (n.spectral / 100) * 12;
-      lastNode.connect(sb); lastNode = sb;
+    const sb = ctx.createBiquadFilter();
+    sb.type = 'highshelf';
+    sb.frequency.value = 6000;
+    sb.gain.value = -6 + (n.spectral / 100) * 12;
+    lastNode.connect(sb); lastNode = sb;
 
-      const comp = ctx.createDynamicsCompressor();
-      const d = n.dynamics / 100;
-      comp.threshold.value = -10 - d * 30;
-      comp.ratio.value = 1 + d * 9;
-      comp.attack.value = 0.01;
-      comp.release.value = 0.2;
-      lastNode.connect(comp); lastNode = comp;
+    const comp = ctx.createDynamicsCompressor();
+    const d = n.dynamics / 100;
+    comp.threshold.value = -10 - d * 30;
+    comp.ratio.value = 1 + d * 9;
+    comp.attack.value = 0.01;
+    comp.release.value = 0.2;
+    lastNode.connect(comp); lastNode = comp;
 
-      const g = ctx.createGain();
-      g.gain.value = 0.3 + (n.gain / 100) * 1.4;
-      lastNode.connect(g); lastNode = g;
-    }
+    const g = ctx.createGain();
+    g.gain.value = 0.3 + (n.gain / 100) * 1.4;
+    lastNode.connect(g); lastNode = g;
 
     lastNode.connect(ctx.destination);
     window.__activeSrc = src;
     src.start();
-    src.onended = () => { playBtn.disabled = false; stopBtn.disabled = true; };
   }
 
   function stopAllPlayback() {
     try { if (window.__activeSrc) window.__activeSrc.stop(); } catch(e) {}
     window.__activeSrc = null;
-    if (audioPlayer) { audioPlayer.pause(); audioPlayer = null; }
+    if (padPlayer) { padPlayer.pause(); padPlayer = null; }
   }
 
   recordBtn.onclick = () => { isRecording ? stopRecording() : startRecording(); };
   playBtn.onclick = () => {
     if (currentUrl) {
-      if (audioPlayer) audioPlayer.pause();
-      audioPlayer = new Audio(currentUrl);
-      audioPlayer.play();
+      const a = new Audio(currentUrl);
+      a.play();
     }
   };
   stopBtn.onclick = () => { stopAllPlayback(); };
